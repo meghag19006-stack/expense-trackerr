@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Expense &amp; Budget Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <!-- Welcome Screen (shown on open and after clicking Switch User) -->
+    <section id="welcomeScreen" class="welcome-screen">
+        <div class="welcome-card">
+            <div class="welcome-brand-icon" aria-hidden="true">₹</div>
+            <h1 class="welcome-title">Personal Expense &amp; Budget Tracker</h1>
+            <p class="welcome-prompt">What's your name?</p>
+
+            <form id="welcomeForm" class="welcome-form">
+                <input
+                    type="text"
+                    id="welcomeNameInput"
+                    maxlength="80"
+                    placeholder="Enter your name"
+                    autocomplete="name"
+                    required
+                >
+                <button type="submit" class="btn btn-emerald btn-full">
+                    Start
+                </button>
+            </form>
+
+            <p id="welcomeError" class="welcome-error hidden" role="alert"></p>
+        </div>
+    </section>
+
+    <!-- Main Dashboard (shown after entering a name) -->
+    <div id="dashboardView" class="hidden">
+        <!-- Top Navigation Bar -->
+        <nav class="navbar">
+            <div class="navbar-inner">
+                <div class="brand">
+                    <div class="brand-icon" aria-hidden="true">₹</div>
+                    <h1 class="brand-title">Personal Expense &amp; Budget Tracker</h1>
+                </div>
+
+                <div class="nav-right">
+                    <button type="button" class="btn btn-outline-nav btn-sm" id="navSetBudgetBtn">
+                        Set Budget
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="switchUserBtn">
+                        Switch User
+                    </button>
+                    <div class="user-pill" id="userPill">
+                        <span class="user-avatar" id="userAvatar">?</span>
+                        <span class="user-name" id="userName">User</span>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <main class="page-wrapper">
+            <!-- Toast / Feedback Banner -->
+            <div id="statusMessage" class="status-message hidden" role="status" aria-live="polite"></div>
+
+            <!-- Personal Budget Hero Section -->
+            <section class="budget-hero" id="budgetHero">
+                <!-- Displayed when NO personal budget is set yet (monthly_budget = 0) -->
+                <div id="budgetSetupState" class="budget-setup">
+                    <div class="budget-setup-copy">
+                        <span class="setup-pill">Step 1 &middot; Personal Budget</span>
+                        <h2>Set your personal monthly budget</h2>
+                        <p>Choose how much you want to spend this month. Your budget is saved in SQLite and updates live as you add or delete expenses.</p>
+                    </div>
+
+                    <form id="setupBudgetForm" class="budget-setup-form">
+                        <div class="setup-input-row">
+                            <div class="rupee-input-wrap">
+                                <span class="rupee-prefix">₹</span>
+                                <input
+                                    type="number"
+                                    id="setupBudgetInput"
+                                    min="1"
+                                    step="1"
+                                    placeholder="Enter monthly budget"
+                                    required
+                                >
+                            </div>
+                            <button type="submit" class="btn btn-emerald">
+                                Save Budget
+                            </button>
+                        </div>
+                        <div class="preset-chips" aria-label="Quick budget presets">
+                            <span>Quick pick:</span>
+                            <button type="button" class="chip" data-preset="5000">₹5,000</button>
+                            <button type="button" class="chip" data-preset="10000">₹10,000</button>
+                            <button type="button" class="chip" data-preset="15000">₹15,000</button>
+                            <button type="button" class="chip" data-preset="25000">₹25,000</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Displayed once a personal budget IS set -->
+                <div id="budgetActiveState" class="budget-active hidden">
+                    <div class="budget-active-top">
+                        <div>
+                            <span class="hero-label" id="budgetStatusLabel">Remaining Balance</span>
+                            <div class="hero-balance-row">
+                                <strong class="hero-balance" id="budgetRemaining">₹0.00</strong>
+                                <span class="hero-badge" id="budgetHealthBadge">On track</span>
+                            </div>
+                            <p class="hero-sub" id="budgetFilterNote">Based on all recorded expenses</p>
+                        </div>
+                        <button type="button" class="btn btn-glass btn-sm" id="editBudgetBtn">
+                            Change Budget
+                        </button>
+                    </div>
+
+                    <div class="hero-progress-wrap">
+                        <div class="hero-progress-track">
+                            <div class="hero-progress-fill" id="budgetProgressFill"></div>
+                        </div>
+                        <div class="hero-progress-meta">
+                            <span id="budgetUsedPercent">0% used</span>
+                            <span id="budgetRatioText">₹0.00 of ₹0.00</span>
+                        </div>
+                    </div>
+
+                    <div class="hero-metrics">
+                        <div class="hero-metric">
+                            <span class="metric-label">Personal Budget</span>
+                            <strong class="metric-value" id="heroBudgetTotal">₹0.00</strong>
+                        </div>
+                        <div class="hero-metric">
+                            <span class="metric-label">Total Spent</span>
+                            <strong class="metric-value" id="heroSpentTotal">₹0.00</strong>
+                        </div>
+                        <div class="hero-metric">
+                            <span class="metric-label">Daily Safe Spend</span>
+                            <strong class="metric-value" id="heroDailySpend">₹0.00</strong>
+                        </div>
+                        <div class="hero-metric">
+                            <span class="metric-label">Days Left in Month</span>
+                            <strong class="metric-value" id="heroDaysLeft">0</strong>
+                        </div>
+                    </div>
+
+                    <!-- Inline Change Budget Drawer -->
+                    <form id="inlineBudgetForm" class="inline-budget-form hidden">
+                        <div class="rupee-input-wrap compact">
+                            <span class="rupee-prefix">₹</span>
+                            <input
+                                type="number"
+                                id="inlineBudgetInput"
+                                min="1"
+                                step="1"
+                                placeholder="New monthly budget"
+                                required
+                            >
+                        </div>
+                        <button type="submit" class="btn btn-emerald btn-sm">Update</button>
+                        <button type="button" class="btn btn-glass btn-sm" id="cancelBudgetEditBtn">Cancel</button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Compact KPI Strip -->
+            <section class="kpi-strip" aria-label="Quick stats">
+                <article class="card kpi-card">
+                    <div class="kpi-icon-box icon-slate" aria-hidden="true">∑</div>
+                    <div>
+                        <span class="kpi-label">Total Spending</span>
+                        <strong class="kpi-value" id="grandTotal">₹0.00</strong>
+                    </div>
+                </article>
+
+                <article class="card kpi-card">
+                    <div class="kpi-icon-box icon-indigo" aria-hidden="true">#</div>
+                    <div>
+                        <span class="kpi-label">Entries Recorded</span>
+                        <strong class="kpi-value" id="totalCount">0</strong>
+                    </div>
+                </article>
+
+                <article class="card kpi-card">
+                    <div class="kpi-icon-box icon-amber" aria-hidden="true">★</div>
+                    <div>
+                        <span class="kpi-label">Top Category</span>
+                        <strong class="kpi-value" id="topCategoryName">—</strong>
+                        <span class="kpi-sub" id="topCategoryAmount">No expenses yet</span>
+                    </div>
+                </article>
+            </section>
+
+            <!-- Main Workspace Grid: Add Expense + Category Breakdown -->
+            <section class="main-grid">
+                <!-- Add Expense Card -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>Add New Expense</h2>
+                            <p class="card-hint">Recorded immediately to SQLite</p>
+                        </div>
+                        <span class="currency-pill">INR ₹</span>
+                    </div>
+
+                    <form id="expenseForm" class="expense-form">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="amountInput">Amount</label>
+                                <div class="rupee-input-wrap light">
+                                    <span class="rupee-prefix">₹</span>
+                                    <input
+                                        type="number"
+                                        id="amountInput"
+                                        min="0.01"
+                                        step="0.01"
+                                        placeholder="0.00"
+                                        required
+                                    >
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="categoryInput">Category</label>
+                                <select id="categoryInput" required>
+                                    <option value="">Select category</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="dateInput">Date</label>
+                                <input type="date" id="dateInput" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="noteInput">Note (optional)</label>
+                                <input
+                                    type="text"
+                                    id="noteInput"
+                                    maxlength="200"
+                                    placeholder="e.g. Lunch, Metro, Wi-Fi"
+                                >
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-full">
+                            + Add Expense
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Spending Summary Card (Donut Chart + SQL SUM / GROUP BY bars) -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>Spending by Category</h2>
+                            <p class="card-hint">Live totals grouped by category</p>
+                        </div>
+                        <span class="sql-badge">SUM() &middot; GROUP BY</span>
+                    </div>
+
+                    <div class="summary-layout">
+                        <div class="donut-container" id="donutContainer">
+                            <svg viewBox="0 0 120 120" class="donut-svg" id="donutChart" aria-label="Category spending chart">
+                                <circle cx="60" cy="60" r="46" class="donut-track"></circle>
+                                <g id="donutSegments"></g>
+                            </svg>
+                            <div class="donut-center">
+                                <span class="donut-center-label">Spent</span>
+                                <strong class="donut-center-value" id="donutTotalLabel">₹0</strong>
+                            </div>
+                        </div>
+
+                        <div id="categorySummaryList" class="category-summary-list">
+                            <p class="empty-inline">Loading summary...</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Expenses Table & Filters -->
+            <section class="card table-section">
+                <div class="card-header table-header-row">
+                    <div>
+                        <h2>Expense History</h2>
+                        <p class="card-hint" id="filterStatusText">Showing all expenses</p>
+                    </div>
+                    <button type="button" id="clearFiltersBtn" class="btn btn-ghost btn-sm">
+                        Reset Filters
+                    </button>
+                </div>
+
+                <form id="filterForm" class="filter-bar">
+                    <div class="form-group">
+                        <label for="filterCategory">Category</label>
+                        <select id="filterCategory">
+                            <option value="">All Categories</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="filterMonth">Month</label>
+                        <input type="month" id="filterMonth">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="filterStartDate">From Date</label>
+                        <input type="date" id="filterStartDate">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="filterEndDate">To Date</label>
+                        <input type="date" id="filterEndDate">
+                    </div>
+
+                    <div class="filter-actions">
+                        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+                    </div>
+                </form>
+
+                <div class="table-container">
+                    <table class="expense-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Category</th>
+                                <th>Note</th>
+                                <th class="num-col">Amount</th>
+                                <th class="action-col">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expenseTableBody">
+                            <tr>
+                                <td colspan="5" class="empty-cell">Loading expenses...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <footer class="app-footer">
+                <span>Personal Expense &amp; Budget Tracker</span>
+                <span>SQLite Tables: <code>users</code> &middot; <code>categories</code> &middot; <code>expenses</code></span>
+            </footer>
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
